@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cadastro de Contatos com LocalStorage</title>
+    <style>
+        /* --- CSS --- */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #333;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+        h1, h2 {
+            color: #0056b3;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+            box-sizing: border-box; /* Garante que o padding não aumente a largura total */
+        }
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+        #salvarBtn { background-color: #28a745; color: white; }
+        #limparBtn { background-color: #dc3545; color: white; }
+        #carregarBtn { background-color: #ffc107; color: #333; }
+        
+        /* Tabela de listagem */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 10px;
+            text-align: left;
+        }
+        th {
+            background-color: #e9ecef;
+        }
+        .info {
+            background-color: #e9f7ef;
+            color: #28a745;
+            padding: 10px;
+            border-radius: 5px;
+            margin-top: 15px;
+            display: none; /* Escondido por padrão */
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Cadastro de Contatos (LocalStorage)</h1>
+
+    <div class="info" id="mensagem-status"></div>
+
+    <h2>Cadastrar/Atualizar Contato</h2>
+    <form id="contatoForm">
+        <div class="form-group">
+            <label for="codigo">Código:</label>
+            <input type="text" id="codigo" required placeholder="Chave única para salvar/recuperar">
+        </div>
+        <div class="form-group">
+            <label for="nome">Nome:</label>
+            <input type="text" id="nome" required>
+        </div>
+        <div class="form-group">
+            <label for="endereco">Endereço:</label>
+            <input type="text" id="endereco">
+        </div>
+        <div class="form-group">
+            <label for="telefone">Telefone:</label>
+            <input type="text" id="telefone">
+        </div>
+
+        <button type="submit" id="salvarBtn">Salvar Contato</button>
+        <button type="button" id="limparBtn">Limpar Formulário</button>
+    </form>
+
+    <hr style="margin: 30px 0;">
+
+    <h2>Lista de Contatos</h2>
+    <p>Para editar um contato, digite o **Código** dele no campo acima e clique em "Carregar Contato".</p>
+    <button type="button" id="carregarBtn">Carregar Contato (pelo código)</button>
+
+    <table id="tabelaContatos">
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>Nome</th>
+                <th>Telefone</th>
+                <th>Ações</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+</div>
+
+<script>
+    // --- JAVASCRIPT ---
+
+    // Chave principal para armazenar todos os contatos no LocalStorage
+    const CHAVE_CONTATOS = 'listaDeContatos'; 
+
+    // Referências aos elementos do DOM
+    const form = document.getElementById('contatoForm');
+    const codigoInput = document.getElementById('codigo');
+    const nomeInput = document.getElementById('nome');
+    const enderecoInput = document.getElementById('endereco');
+    const telefoneInput = document.getElementById('telefone');
+    const tabelaBody = document.querySelector('#tabelaContatos tbody');
+    const carregarBtn = document.getElementById('carregarBtn');
+    const limparFormBtn = document.getElementById('limparBtn');
+    const statusMsg = document.getElementById('mensagem-status');
+
+
+    /**
+     * Função auxiliar para exibir mensagens de status
+     * @param {string} mensagem - A mensagem a ser exibida.
+     */
+    function exibirMensagem(mensagem) {
+        statusMsg.textContent = mensagem;
+        statusMsg.style.display = 'block';
+        setTimeout(() => {
+            statusMsg.style.display = 'none';
+        }, 4000);
+    }
+
+    /**
+     * 1. RECUPERAÇÃO DE DADOS (LER)
+     * Recupera todos os contatos do localStorage.
+     * @returns {Array} Lista de contatos (ou um array vazio se não houver dados).
+     */
+    function getContatos() {
+        const dadosJSON = localStorage.getItem(CHAVE_CONTATOS);
+        // Usa JSON.parse para converter a string JSON de volta para Array/Objeto JS
+        return dadosJSON ? JSON.parse(dadosJSON) : [];
+    }
+
+    /**
+     * 2. SALVAR DADOS (CRIAR / ATUALIZAR)
+     * Salva a lista completa de contatos no localStorage.
+     * @param {Array} contatos - O array atualizado de contatos.
+     */
+    function salvarContatos(contatos) {
+        // Usa JSON.stringify para converter o Array/Objeto JS para string JSON
+        localStorage.setItem(CHAVE_CONTATOS, JSON.stringify(contatos));
+    }
+
+    /**
+     * 3. INSERIR/ATUALIZAR CONTATO
+     * Trata o envio do formulário.
+     */
+    form.addEventListener('submit', function(event) {
+        event.preventDefault();
+
+        const codigo = codigoInput.value.trim();
+        const nome = nomeInput.value.trim();
+        const endereco = enderecoInput.value.trim();
+        const telefone = telefoneInput.value.trim();
+
+        if (!codigo || !nome) {
+            exibirMensagem('Código e Nome são obrigatórios!');
+            return;
+        }
+
+        const novoContato = { codigo, nome, endereco, telefone };
+        let contatos = getContatos();
+        let contatoExistente = contatos.findIndex(c => c.codigo === codigo);
+        
+        let acao = 'salvo';
+
+        if (contatoExistente > -1) {
+            // Se o código já existe, atualiza o contato
+            contatos[contatoExistente] = novoContato;
+            acao = 'atualizado';
+        } else {
+            // Senão, adiciona um novo contato
+            contatos.push(novoContato);
+            acao = 'salvo';
+        }
+
+        salvarContatos(contatos);
+        listarContatos();
+        limparFormulario();
+        exibirMensagem(`Contato (Código: ${codigo}) ${acao} com sucesso!`);
+    });
+
+    /**
+     * 4. LISTAR CONTATOS
+     * Renderiza a lista de contatos na tabela.
+     */
+    function listarContatos() {
+        const contatos = getContatos();
+        tabelaBody.innerHTML = ''; // Limpa o conteúdo anterior
+
+        if (contatos.length === 0) {
+            tabelaBody.innerHTML = '<tr><td colspan="4">Nenhum contato cadastrado.</td></tr>';
+            return;
+        }
+
+        contatos.forEach(contato => {
+            const linha = tabelaBody.insertRow();
+            
+            linha.insertCell().textContent = contato.codigo;
+            linha.insertCell().textContent = contato.nome;
+            linha.insertCell().textContent = contato.telefone;
+
+            // Botão de Deletar
+            const celulaAcoes = linha.insertCell();
+            const deleteBtn = document.createElement('button');
+            deleteBtn.textContent = 'Deletar';
+            deleteBtn.style.backgroundColor = '#dc3545';
+            deleteBtn.style.color = 'white';
+            deleteBtn.onclick = () => deletarContato(contato.codigo);
+            celulaAcoes.appendChild(deleteBtn);
+        });
+    }
+
+    /**
+     * 5. DELETAR CONTATO
+     * Remove um contato pelo código.
+     * @param {string} codigo - O código do contato a ser deletado.
+     */
+    function deletarContato(codigo) {
+        let contatos = getContatos();
+        // Filtra e mantém apenas os contatos cujo código NÃO é o que queremos deletar
+        contatos = contatos.filter(c => c.codigo !== codigo);
+
+        if (confirm(`Tem certeza que deseja deletar o contato de código ${codigo}?`)) {
+             salvarContatos(contatos);
+             listarContatos();
+             exibirMensagem(`Contato de código ${codigo} deletado.`);
+        }
+    }
+
+    /**
+     * 6. RECUPERAR PARA EDIÇÃO
+     * Carrega os dados de um contato no formulário pelo Código.
+     */
+    carregarBtn.addEventListener('click', function() {
+        const codigoParaCarregar = codigoInput.value.trim();
+
+        if (!codigoParaCarregar) {
+            exibirMensagem('Por favor, digite um Código para carregar o contato.');
+            return;
+        }
+
+        const contatos = getContatos();
+        const contato = contatos.find(c => c.codigo === codigoParaCarregar);
+
+        if (contato) {
+            // Preenche o formulário com os dados do contato
+            codigoInput.value = contato.codigo;
+            nomeInput.value = contato.nome;
+            enderecoInput.value = contato.endereco;
+            telefoneInput.value = contato.telefone;
+            exibirMensagem(`Dados do contato ${contato.nome} carregados no formulário.`);
+        } else {
+            exibirMensagem(`Contato de código ${codigoParaCarregar} não encontrado.`);
+            limparFormulario(); // Limpa se não encontrar
+        }
+    });
+    
+    /**
+     * 7. LIMPAR FORMULÁRIO
+     */
+    limparFormBtn.addEventListener('click', limparFormulario);
+
+    function limparFormulario() {
+        form.reset(); // Método padrão do formulário HTML para limpar campos
+        codigoInput.focus();
+    }
+
+    // Inicialização: Carrega a lista ao iniciar a página
+    window.onload = listarContatos; 
+
+</script>
+
+</body>
+</html>
